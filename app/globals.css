@@ -1,0 +1,126 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-lexend), 'Lexend', ui-sans-serif, system-ui, sans-serif;
+  background-color: #fafafa;
+  color: #171717;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dark body {
+  background-color: #0a0a0a;
+  color: #f5f5f5;
+}
+
+/* E-ink: pure black and white, no greys, no shading, no shadows. */
+.eink {
+  color-scheme: light;
+  filter: none;
+}
+
+.eink body {
+  background: #fff !important;
+  color: #000 !important;
+}
+
+.eink article,
+.eink .surface,
+.eink header,
+.eink aside,
+.eink nav,
+.eink input,
+.eink textarea,
+.eink button,
+.eink mark {
+  background: #fff !important;
+  color: #000 !important;
+  border-color: #000 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+.eink .chip,
+.eink .rounded-md,
+.eink .rounded-lg {
+  border-color: #000 !important;
+  color: #000 !important;
+}
+
+.eink .primary-button {
+  background: #000 !important;
+  color: #fff !important;
+}
+
+.eink h1,
+.eink h2,
+.eink h3,
+.eink p,
+.eink span,
+.eink a,
+.eink text {
+  color: #000 !important;
+}
+
+.eink ::selection,
+.eink mark {
+  background: #000 !important;
+  color: #fff !important;
+}
+
+.eink .opacity-60,
+.eink .opacity-70 {
+  opacity: 1 !important;
+  font-style: italic;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d4d4d4 transparent;
+}
+
+.dark * {
+  scrollbar-color: #404040 transparent;
+}
+
+::selection {
+  background: #d4d4d4;
+  color: #0a0a0a;
+}
+
+.dark ::selection {
+  background: #404040;
+  color: #fafafa;
+}
+
+@layer components {
+  .surface {
+    @apply border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-md border border-neutral-200 px-1.5 py-0.5 text-[11px] font-medium text-neutral-600 dark:border-neutral-700 dark:text-neutral-300;
+  }
+
+  .icon-button {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100;
+  }
+
+  .primary-button {
+    @apply inline-flex items-center justify-center gap-2 rounded-md bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-neutral-700 disabled:opacity-40 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300;
+  }
+}
