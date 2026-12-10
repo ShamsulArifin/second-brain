@@ -3,9 +3,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useEntries, useNotifications } from '@/lib/hooks';
 
-export type Theme = 'light' | 'dark' | 'eink';
+export type Theme = 'light' | 'dark' | 'eink' | 'eink-dark';
 
-const THEME_ORDER: Theme[] = ['light', 'dark', 'eink'];
+const THEME_ORDER: Theme[] = ['light', 'dark', 'eink', 'eink-dark'];
 
 interface AppContextValue {
   selectedId: string | null;
@@ -19,6 +19,10 @@ interface AppContextValue {
   notificationPermission: NotificationPermission;
   requestNotifications: () => Promise<void>;
   mounted: boolean;
+  searchMode: boolean;
+  setSearchMode: (value: boolean) => void;
+  searchQuery: string;
+  setSearchQuery: (value: string) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -28,11 +32,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
     if (typeof window === 'undefined') return 'light';
     const saved = window.localStorage.getItem('second-brain-theme');
-    if (saved === 'dark' || saved === 'light' || saved === 'eink') return saved;
+    if (saved === 'dark' || saved === 'light' || saved === 'eink' || saved === 'eink-dark') return saved;
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
   const [toast, setToast] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [searchMode, setSearchMode] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const entries = useEntries();
   const { permission, requestPermission } = useNotifications(entries);
 
@@ -41,8 +47,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.classList.toggle('dark', theme === 'dark' || theme === 'eink-dark');
     document.documentElement.classList.toggle('eink', theme === 'eink');
+    document.documentElement.classList.toggle('eink-dark', theme === 'eink-dark');
     window.localStorage.setItem('second-brain-theme', theme);
   }, [theme]);
 
@@ -73,13 +80,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notificationPermission: permission,
       requestNotifications: requestPermission,
       mounted,
+      searchMode,
+      setSearchMode,
+      searchQuery,
+      setSearchQuery,
     }),
-    [selectedId, openInspector, closeInspector, theme, setTheme, cycleTheme, toast, showToast, permission, requestPermission, mounted],
+    [selectedId, openInspector, closeInspector, theme, setTheme, cycleTheme, toast, showToast, permission, requestPermission, mounted, searchMode, searchQuery],
   );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSelectedId(null);
+      if (event.key === 'Escape') {
+        setSelectedId(null);
+        setSearchMode(false);
+        setSearchQuery('');
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

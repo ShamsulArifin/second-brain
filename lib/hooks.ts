@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, getAllEntries, getAttachments } from './db';
-import type { Attachment, Entry } from './types';
+import { db, getArchivedEntries, getAllEntries, getAttachments, getSavedViews, getTrashedEntries } from './db';
+import type { Attachment, Entry, SavedView } from './types';
 
 export function useEntries(): Entry[] {
   const entries = useLiveQuery(() => getAllEntries(), [], []);
@@ -28,6 +28,21 @@ function readFired(): Set<string> {
   } catch {
     return new Set<string>();
   }
+}
+
+export function useArchivedEntries(): Entry[] {
+  const entries = useLiveQuery(() => getArchivedEntries(), [], []);
+  return entries;
+}
+
+export function useTrashedEntries(): Entry[] {
+  const entries = useLiveQuery(() => getTrashedEntries(), [], []);
+  return entries;
+}
+
+export function useSavedViews(): SavedView[] {
+  const views = useLiveQuery(() => getSavedViews(), [], []);
+  return views;
 }
 
 export function useAttachments(entryId: string | null): Attachment[] {
@@ -62,13 +77,14 @@ export function useNotifications(entries: Entry[]) {
       for (const entry of entries) {
         if (entry.type !== 'reminder' || entry.isCompleted || !entry.reminderAt) continue;
         if (entry.reminderAt > now) continue;
-        if (fired.has(entry.id)) continue;
+        const key = `${entry.id}-${entry.reminderAt}`;
+        if (fired.has(key)) continue;
         const notification = new Notification('Second Brain reminder', {
           body: entry.content.slice(0, 180),
           tag: `second-brain-${entry.id}`,
         });
         notification.onclick = () => window.focus();
-        fired.add(entry.id);
+        fired.add(key);
         changed = true;
       }
       if (changed) window.localStorage.setItem(FIRED_KEY, JSON.stringify([...fired]));

@@ -37,6 +37,15 @@ describe('classification pipeline', () => {
     expect(runPipeline('A snippet about shaders', { now: Date.now() }).type).toBe('note');
   });
 
+  it('detects recurring reminders', () => {
+    const result = runPipeline('Team standup every weekday at 9am', {
+      now: new Date('2026-12-08T08:00:00').getTime(),
+    });
+    expect(result.type).toBe('reminder');
+    expect(result.recurrenceRule).toContain('BYDAY=');
+    expect(result.reminderAt).toBeGreaterThan(new Date('2026-12-08T08:00:00').getTime());
+  });
+
   it('extracts web links and keeps explicit tags separate', () => {
     const result = runPipeline('Read www.example.com/article about shaders #web');
     expect(result.links).toContain('https://www.example.com/article');

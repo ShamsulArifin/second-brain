@@ -24,6 +24,11 @@ export interface Entry {
   source?: 'capture' | 'journal';
   /** Google Keep-style background color for the card. */
   color?: EntryColor;
+  /** RRULE-like recurrence for repeating reminders (e.g. FREQ=WEEKLY;BYDAY=MO). */
+  recurrenceRule?: string | null;
+  isPinned?: boolean;
+  archivedAt?: number | null;
+  deletedAt?: number | null;
 }
 
 export interface PipelineResult {
@@ -31,6 +36,7 @@ export interface PipelineResult {
   type: EntryType;
   reminderAt: number | null;
   reminderPhrase: string | null;
+  recurrenceRule: string | null;
   isCompleted: boolean;
   manualTags: string[];
   autoTags: string[];
@@ -89,4 +95,11 @@ export interface Backup {
 export interface MetaRow {
   key: string;
   value: string;
+}
+
+export interface SavedView {
+  id: string;
+  name: string;
+  query: string;
+  createdAt: number;
 }

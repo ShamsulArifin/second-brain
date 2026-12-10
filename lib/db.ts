@@ -1,13 +1,15 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { extractUrls, normalizeUrl } from './links';
+import { nextOccurrence } from './recurrence';
 import { runPipeline, type PipelineOptions } from './pipeline';
 import { tokensFor } from './tokenizer';
-import type { Attachment, Backup, BackupAttachment, Entry, EntryType, MetaRow } from './types';
+import type { Attachment, Backup, BackupAttachment, Entry, EntryType, MetaRow, SavedView } from './types';
 
 class SecondBrainDB extends Dexie {
   entries!: EntityTable<Entry, 'id'>;
   meta!: EntityTable<MetaRow, 'key'>;
   attachments!: EntityTable<Attachment, 'id'>;
+  views!: EntityTable<SavedView, 'id'>;
 
   constructor() {
     super('second-brain');
@@ -18,13 +20,29 @@ class SecondBrainDB extends Dexie {
     this.version(2).stores({
       attachments: 'id, entryId, createdAt',
     });
+    this.version(3).stores({
+      entries: 'id, createdAt, updatedAt, type, reminderAt, isCompleted, deletedAt, archivedAt',
+      views: 'id, createdAt',
+    });
   }
 }
 
 export const db = new SecondBrainDB();
 
+/** Active entries only: archived and trashed items live in their own views. */
 export async function getAllEntries(): Promise<Entry[]> {
-  return db.entries.orderBy('createdAt').reverse().toArray();
+  const entries = await db.entries.orderBy('createdAt').reverse().toArray();
+  return entries.filter((entry) => !entry.deletedAt && !entry.archivedAt);
+}
+
+export async function getArchivedEntries(): Promise<Entry[]> {
+  const entries = await db.entries.orderBy('updatedAt').reverse().toArray();
+  return entries.filter((entry) => entry.archivedAt && !entry.deletedAt);
+}
+
+export async function getTrashedEntries(): Promise<Entry[]> {
+  const entries = await db.entries.orderBy('updatedAt').reverse().toArray();
+  return entries.filter((entry) => entry.deletedAt);
 }
 
 import type { EntryColor } from './colors';
@@ -45,7 +63,11 @@ export async function createEntry(raw: string, options: CreateOptions = {}): Pro
     updatedAt: now,
     reminderAt: result.reminderAt,
     reminderPhrase: result.reminderPhrase,
+    recurrenceRule: result.recurrenceRule,
     isCompleted: result.isCompleted,
+    isPinned: false,
+    archivedAt: null,
+    deletedAt: null,
     manualTags: result.manualTags,
     autoTags: result.autoTags,
     links: [...new Set([...result.links, ...(options.links ?? []).map(normalizeUrl)])],
@@ -89,6 +111,7 @@ export async function reparseEntry(id: string): Promise<void> {
     type: result.type,
     reminderAt: result.reminderAt,
     reminderPhrase: result.reminderPhrase,
+    recurrenceRule: result.recurrenceRule,
     isCompleted: existing.isCompleted || result.isCompleted,
     manualTags,
     autoTags: result.autoTags,
@@ -101,7 +124,59 @@ export async function reparseEntry(id: string): Promise<void> {
 export async function toggleComplete(id: string): Promise<void> {
   const existing = await db.entries.get(id);
   if (!existing) return;
+
+  if (!existing.isCompleted && existing.type === 'reminder' && existing.recurrenceRule) {
+    const next = nextOccurrence(existing.recurrenceRule, existing.reminderAt ?? Date.now()) ?? Date.now() + 86400000;
+    await db.entries.update(id, { reminderAt: next, isCompleted: false, updatedAt: Date.now() });
+    return;
+  }
+
   await db.entries.update(id, { isCompleted: !existing.isCompleted, updatedAt: Date.now() });
+}
+
+export async function togglePin(id: string): Promise<void> {
+  const existing = await db.entries.get(id);
+  if (!existing) return;
+  await db.entries.update(id, { isPinned: !existing.isPinned, updatedAt: Date.now() });
+}
+
+export async function setArchived(id: string, archived: boolean): Promise<void> {
+  await db.entries.update(id, {
+    archivedAt: archived ? Date.now() : null,
+    isPinned: archived ? false : undefined,
+    updatedAt: Date.now(),
+  });
+}
+
+export async function trashEntry(id: string): Promise<void> {
+  await db.entries.update(id, { deletedAt: Date.now(), isPinned: false, updatedAt: Date.now() });
+}
+
+export async function restoreEntry(id: string): Promise<void> {
+  await db.entries.update(id, { deletedAt: null, updatedAt: Date.now() });
+}
+
+export async function emptyTrash(): Promise<void> {
+  const trashed = await getTrashedEntries();
+  const ids = trashed.map((entry) => entry.id);
+  await db.transaction('rw', db.entries, db.attachments, async () => {
+    await db.entries.bulkDelete(ids);
+    await db.attachments.where('entryId').anyOf(ids).delete();
+  });
+}
+
+export async function getSavedViews(): Promise<SavedView[]> {
+  return db.views.orderBy('createdAt').reverse().toArray();
+}
+
+export async function saveView(name: string, query: string): Promise<SavedView> {
+  const view: SavedView = { id: crypto.randomUUID(), name, query, createdAt: Date.now() };
+  await db.views.add(view);
+  return view;
+}
+
+export async function deleteView(id: string): Promise<void> {
+  await db.views.delete(id);
 }
 
 export async function snoozeReminder(id: string, deltaMs: number): Promise<void> {
@@ -250,6 +325,7 @@ const DEMO_ENTRIES: Array<{ text: string; ageMs: number; source?: Entry['source'
   { text: 'todo fix the shader compile error in the offline build #graphics', ageMs: 86400000 },
   { text: 'Today I felt like the renderer work finally clicked. I realized that caching artifacts between runs removes most of the stall, and I felt relieved after a week of chasing it.', ageMs: 86400000, source: 'journal' },
   { text: 'Pay internet bill tomorrow at 5pm', ageMs: 3600000 },
+  { text: 'Team standup every weekday at 9am', ageMs: 900000 },
   { text: 'Idea: a deterministic similarity engine should never call an external API. TF-IDF plus tag overlap is enough for related thoughts.', ageMs: 1800000 },
 ];
 
@@ -270,7 +346,11 @@ export async function seedDemoData(): Promise<number> {
       updatedAt: createdAt,
       reminderAt: result.reminderAt,
       reminderPhrase: result.reminderPhrase,
+      recurrenceRule: result.recurrenceRule,
       isCompleted: result.isCompleted,
+      isPinned: false,
+      archivedAt: null,
+      deletedAt: null,
       manualTags: result.manualTags,
       autoTags: result.autoTags,
       links: result.links,

@@ -38,7 +38,6 @@ body {
   color: #000 !important;
 }
 
-.eink article,
 .eink .surface,
 .eink header,
 .eink aside,
@@ -52,6 +51,43 @@ body {
   border-color: #000 !important;
   box-shadow: none !important;
   text-shadow: none !important;
+}
+
+/* Entry backgrounds keep their chosen color even in E-ink mode. */
+.eink article {
+  color: #000 !important;
+  border-color: #000 !important;
+  box-shadow: none !important;
+}
+
+/* Obsidian-style dot grid behind the graph canvas. */
+.graph-surface {
+  background-color: #fff;
+  background-image: radial-gradient(circle, #d4d4d4 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.dark .graph-surface {
+  background-color: #0a0a0a;
+  background-image: radial-gradient(circle, #303030 1px, transparent 1px);
+}
+
+.eink .graph-surface {
+  background-color: #fff;
+  background-image: radial-gradient(circle, #000 1px, transparent 1px);
+}
+
+.color-swatch {
+  background-color: var(--swatch) !important;
+}
+
+button.color-swatch.is-swatch-selected {
+  outline: 2px solid #171717;
+  outline-offset: 2px;
+}
+
+.eink button.color-swatch.is-swatch-selected {
+  outline-color: #000;
 }
 
 .eink .chip,
@@ -88,6 +124,134 @@ body {
   font-style: italic;
 }
 
+/* Selected controls must stay legible when backgrounds are forced white. */
+.eink .is-selected,
+.eink button.is-selected,
+.eink a.is-selected {
+  background: #000 !important;
+  color: #fff !important;
+  border-color: #000 !important;
+  box-shadow: 0 0 0 2px #000 !important;
+}
+
+.eink .is-selected * {
+  color: #fff !important;
+}
+
+/* Inverted e-ink: pure black background with white ink. */
+.eink-dark body {
+  background: #000 !important;
+  color: #fff !important;
+}
+
+.eink-dark .surface,
+.eink-dark header,
+.eink-dark aside,
+.eink-dark nav,
+.eink-dark input,
+.eink-dark textarea,
+.eink-dark button,
+.eink-dark mark {
+  background: #000 !important;
+  color: #fff !important;
+  border-color: #fff !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+.eink-dark article {
+  color: #fff !important;
+  border-color: #fff !important;
+  box-shadow: none !important;
+}
+
+.eink-dark .chip,
+.eink-dark .rounded-md,
+.eink-dark .rounded-lg {
+  border-color: #fff !important;
+  color: #fff !important;
+}
+
+.eink-dark .primary-button {
+  background: #fff !important;
+  color: #000 !important;
+}
+
+.eink-dark h1,
+.eink-dark h2,
+.eink-dark h3,
+.eink-dark h4,
+.eink-dark h5,
+.eink-dark p,
+.eink-dark span,
+.eink-dark a,
+.eink-dark text {
+  color: #fff !important;
+}
+
+.eink-dark ::selection,
+.eink-dark mark {
+  background: #fff !important;
+  color: #000 !important;
+}
+
+.eink-dark .opacity-60,
+.eink-dark .opacity-70 {
+  opacity: 1 !important;
+  font-style: italic;
+}
+
+.eink-dark .is-selected,
+.eink-dark button.is-selected,
+.eink-dark a.is-selected {
+  background: #fff !important;
+  color: #000 !important;
+  border-color: #fff !important;
+  box-shadow: 0 0 0 2px #fff !important;
+}
+
+.eink-dark .is-selected * {
+  color: #000 !important;
+}
+
+.eink-dark :focus-visible {
+  outline-color: #fff;
+}
+
+.eink-dark button.color-swatch {
+  background-color: var(--swatch) !important;
+}
+
+.eink-dark button.color-swatch.is-swatch-selected {
+  outline-color: #fff;
+}
+
+.eink-dark .graph-surface {
+  background-color: #000;
+  background-image: radial-gradient(circle, #fff 1px, transparent 1px);
+}
+
+:focus-visible {
+  outline: 2px solid #171717;
+  outline-offset: 2px;
+}
+
+.dark :focus-visible {
+  outline-color: #f5f5f5;
+}
+
+.eink :focus-visible {
+  outline-color: #000;
+}
+
+button,
+a,
+input,
+textarea {
+  transition-property: color, background-color, border-color, box-shadow;
+  transition-duration: 120ms;
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: #d4d4d4 transparent;
@@ -122,5 +286,9 @@ body {
 
   .primary-button {
     @apply inline-flex items-center justify-center gap-2 rounded-md bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-neutral-700 disabled:opacity-40 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300;
+  }
+
+  .is-selected {
+    @apply border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900;
   }
 }

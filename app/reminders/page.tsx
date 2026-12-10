@@ -60,7 +60,10 @@ export default function RemindersPage() {
       )}
 
       {reminders.length === 0 ? (
-        <EmptyState />
+        <EmptyState
+          title="No reminders yet"
+          description="Type something like 'Pay the bill tomorrow at 5pm' and the date will be extracted locally."
+        />
       ) : (
         <>
           <Section title="Overdue" entries={overdue} note="Past due but still active." />

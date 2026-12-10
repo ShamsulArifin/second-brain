@@ -22,7 +22,10 @@ export default function JournalPage() {
       />
       <JournalHeatmap entries={entries} />
       {journals.length === 0 ? (
-        <EmptyState />
+        <EmptyState
+          title="No journal entries yet"
+          description="Capture from this tab or write a longer first-person reflection anywhere — the pipeline will file it as a journal entry."
+        />
       ) : (
         <div className="space-y-6">
           {groups.map((group) => (

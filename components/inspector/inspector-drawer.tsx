@@ -1,13 +1,14 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { Download, Link2, Paperclip, Plus, Search, Trash2, X } from 'lucide-react';
+import { Archive, Download, Link2, Paperclip, Pin, Plus, Repeat, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { useApp } from '@/components/app-provider';
 import { COLOR_KEYS, ENTRY_COLORS, type EntryColor } from '@/lib/colors';
-import { addAttachments, deleteAttachment, deleteEntry, setEntryType, toggleLink, updateEntry } from '@/lib/db';
+import { addAttachments, deleteAttachment, deleteEntry, restoreEntry, setArchived, setEntryType, toggleLink, togglePin, trashEntry, updateEntry } from '@/lib/db';
 import { formatDateTime, formatTime } from '@/lib/format';
 import { useAttachments, useEntries, useEntry } from '@/lib/hooks';
 import { isProbablyUrl, linkLabel, normalizeUrl } from '@/lib/links';
+import { describeRule } from '@/lib/recurrence';
 import { computeSimilarity } from '@/lib/similarity';
 import type { EntryType } from '@/lib/types';
 
@@ -96,6 +97,26 @@ export function InspectorDrawer() {
             </div>
           </section>
 
+          <section>
+            <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-neutral-400 uppercase">Background</h3>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {COLOR_KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  title={ENTRY_COLORS[key].label}
+                  aria-label={`Background ${ENTRY_COLORS[key].label}`}
+                  onClick={() => void updateEntry(entry.id, { color: key as EntryColor })}
+                  className={`color-swatch h-7 w-7 rounded-md border transition-transform hover:scale-110 ${
+                    (entry.color ?? 'default') === key ? 'is-swatch-selected scale-110' : ''
+                  }`}
+                  style={{ '--swatch': ENTRY_COLORS[key].swatch, borderColor: '#a3a3a3' } as React.CSSProperties}
+                />
+              ))}
+              <span className="ml-1 text-[10px] text-neutral-400">{ENTRY_COLORS[entry.color ?? 'default'].label}</span>
+            </div>
+          </section>
+
           {entry.type === 'reminder' && (
             <section>
               <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-neutral-400 uppercase">Reminder time</h3>
@@ -123,6 +144,40 @@ export function InspectorDrawer() {
                   </button>
                 )}
               </div>
+            </section>
+          )}
+
+          {entry.type === 'reminder' && (
+            <section>
+              <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-neutral-400 uppercase">Recurrence</h3>
+              <div className="flex flex-wrap gap-1">
+                {[
+                  { label: 'Never', rule: null },
+                  { label: 'Daily', rule: 'FREQ=DAILY;INTERVAL=1' },
+                  { label: 'Weekdays', rule: 'FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TU,WE,TH,FR' },
+                  { label: 'Weekly', rule: 'FREQ=WEEKLY;INTERVAL=1' },
+                  { label: 'Monthly', rule: 'FREQ=MONTHLY;INTERVAL=1' },
+                  { label: 'Yearly', rule: 'FREQ=YEARLY;INTERVAL=1' },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => void updateEntry(entry.id, { recurrenceRule: preset.rule })}
+                    className={`rounded-md border px-2 py-1 text-[11px] ${
+                      (entry.recurrenceRule ?? null) === preset.rule
+                        ? 'is-selected'
+                        : 'border-neutral-200 text-neutral-600 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-800'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+              {entry.recurrenceRule && (
+                <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-neutral-500">
+                  <Repeat className="h-3 w-3" /> {describeRule(entry.recurrenceRule)} · completing advances the due date
+                </p>
+              )}
             </section>
           )}
 
@@ -417,19 +472,72 @@ export function InspectorDrawer() {
           </section>
         </div>
 
-        <div className="flex items-center justify-between border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
-          <button
-            type="button"
-            onClick={() => {
-              void deleteEntry(entry.id).then(() => {
-                closeInspector();
-                showToast('Entry deleted');
-              });
-            }}
-            className="inline-flex items-center gap-1 text-xs text-neutral-400 hover:text-red-500"
-          >
-            <Trash2 className="h-3.5 w-3.5" /> Delete
-          </button>
+        <div className="flex items-center justify-between gap-2 border-t border-neutral-200 px-4 py-3 dark:border-neutral-800">
+          <div className="flex items-center gap-1">
+            {!entry.deletedAt && (
+              <button
+                type="button"
+                title={entry.isPinned ? 'Unpin' : 'Pin to top'}
+                onClick={() => void togglePin(entry.id)}
+                className="icon-button h-7 w-7"
+              >
+                <Pin className={`h-3.5 w-3.5 ${entry.isPinned ? 'fill-current' : ''}`} />
+              </button>
+            )}
+            {entry.deletedAt ? (
+              <>
+                <button
+                  type="button"
+                  title="Restore"
+                  onClick={() => void restoreEntry(entry.id).then(() => showToast('Entry restored'))}
+                  className="icon-button h-7 w-7"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  title="Delete permanently"
+                  onClick={() => {
+                    void deleteEntry(entry.id).then(() => {
+                      closeInspector();
+                      showToast('Deleted permanently');
+                    });
+                  }}
+                  className="icon-button h-7 w-7 hover:text-red-500"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  title={entry.archivedAt ? 'Unarchive' : 'Archive'}
+                  onClick={() =>
+                    void setArchived(entry.id, !entry.archivedAt).then(() =>
+                      showToast(entry.archivedAt ? 'Entry restored' : 'Entry archived'),
+                    )
+                  }
+                  className="icon-button h-7 w-7"
+                >
+                  {entry.archivedAt ? <RotateCcw className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  title="Move to trash"
+                  onClick={() =>
+                    void trashEntry(entry.id).then(() => {
+                      closeInspector();
+                      showToast('Moved to trash');
+                    })
+                  }
+                  className="icon-button h-7 w-7 hover:text-red-500"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </>
+            )}
+          </div>
           <span className="text-[10px] text-neutral-400">Last edit {formatTime(entry.updatedAt)}</span>
         </div>
       </aside>

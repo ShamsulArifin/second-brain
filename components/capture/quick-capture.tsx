@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { usePathname } from 'next/navigation';
-import { CornerDownLeft, Hash, Link2, Palette, Paperclip, Plus, X } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { CornerDownLeft, Hash, Link2, Palette, Paperclip, Plus, Search, X } from 'lucide-react';
 import { COLOR_KEYS, ENTRY_COLORS, type EntryColor } from '@/lib/colors';
 import { addAttachments, createEntry } from '@/lib/db';
 import { isProbablyUrl, normalizeUrl } from '@/lib/links';
@@ -37,7 +37,8 @@ export function QuickCapture() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const pathname = usePathname();
-  const { showToast } = useApp();
+  const router = useRouter();
+  const { showToast, searchMode, setSearchMode, searchQuery, setSearchQuery } = useApp();
 
   const combined = useMemo(() => [value.trim(), ...tags].filter(Boolean).join(' '), [value, tags]);
   const preview = useMemo(
@@ -66,7 +67,7 @@ export function QuickCapture() {
     if (!element) return;
     element.style.height = 'auto';
     element.style.height = `${Math.min(element.scrollHeight, 140)}px`;
-  }, [value]);
+  }, [value, searchMode, searchQuery]);
 
   const addTag = () => {
     const clean = draft.trim().replace(/^[#@]+/, '').replace(/\s+/g, '-');
@@ -89,6 +90,17 @@ export function QuickCapture() {
   const togglePanel = (next: Exclude<Panel, null>) => {
     setPanel((current) => (current === next ? null : next));
     setDraft('');
+  };
+
+  const enterSearch = () => {
+    setPanel(null);
+    setSearchMode(true);
+    if (pathname !== '/') router.push('/');
+  };
+
+  const exitSearch = () => {
+    setSearchMode(false);
+    setSearchQuery('');
   };
 
   const submit = async () => {
@@ -124,36 +136,54 @@ export function QuickCapture() {
           focused ? 'border-neutral-400 shadow-sm dark:border-neutral-600' : 'border-neutral-200 dark:border-neutral-800'
         }`}
       >
-        <Plus className="mt-0.5 h-4 w-4 shrink-0 text-neutral-400" strokeWidth={1.7} />
+        {searchMode ? (
+          <Search className="mt-0.5 h-4 w-4 shrink-0 text-neutral-400" strokeWidth={1.7} />
+        ) : (
+          <Plus className="mt-0.5 h-4 w-4 shrink-0 text-neutral-400" strokeWidth={1.7} />
+        )}
         <textarea
           ref={inputRef}
-          value={value}
+          value={searchMode ? searchQuery : value}
           rows={1}
-          placeholder="Dump a thought, task, or reminder…"
-          onChange={(event) => setValue(event.target.value)}
+          placeholder={searchMode ? 'Search all thoughts…' : 'Dump a thought…'}
+          onChange={(event) => (searchMode ? setSearchQuery(event.target.value) : setValue(event.target.value))}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onKeyDown={(event) => {
+            if (searchMode) return;
             if (event.key === 'Enter' && (event.metaKey || event.ctrlKey || !event.shiftKey)) {
               event.preventDefault();
               void submit();
             }
           }}
           className="max-h-35 min-h-6 w-full resize-none bg-transparent text-sm leading-6 outline-none placeholder:text-neutral-400 dark:placeholder:text-neutral-600"
-          aria-label="Quick capture"
+          aria-label={searchMode ? 'Search thoughts' : 'Quick capture'}
         />
-        <button
-          type="button"
-          onClick={() => void submit()}
-          disabled={!combined.trim()}
-          className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-md border border-neutral-200 px-2 py-1 text-[11px] font-medium text-neutral-600 hover:bg-neutral-100 disabled:opacity-30 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
-          title="Capture (Enter)"
-        >
-          <CornerDownLeft className="h-3 w-3" strokeWidth={1.8} />
-          <span className="hidden sm:inline">Capture</span>
-        </button>
+        {searchMode ? (
+          <button type="button" onClick={exitSearch} className="icon-button h-7 w-7" title="Back to capture">
+            <X className="h-4 w-4" />
+          </button>
+        ) : (
+          <>
+            <button type="button" onClick={enterSearch} className="icon-button h-7 w-7" title="Search thoughts">
+              <Search className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void submit()}
+              disabled={!combined.trim()}
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-neutral-200 px-2 py-1 text-[11px] font-medium text-neutral-600 hover:bg-neutral-100 disabled:opacity-30 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+              title="Capture (Enter)"
+            >
+              <CornerDownLeft className="h-3 w-3" strokeWidth={1.8} />
+              <span className="hidden sm:inline">Capture</span>
+            </button>
+          </>
+        )}
       </div>
 
+      {!searchMode && (
+        <>
       <div className="mt-1.5 flex flex-wrap items-center gap-1">
         <button
           type="button"
@@ -238,10 +268,10 @@ export function QuickCapture() {
               title={ENTRY_COLORS[key].label}
               aria-label={`Background ${ENTRY_COLORS[key].label}`}
               onClick={() => setColor(key)}
-              className={`h-6 w-6 rounded-md border transition-transform ${
-                color === key ? 'is-selected ring-2 ring-neutral-500 ring-offset-1 scale-110' : 'hover:scale-110'
+              className={`color-swatch h-6 w-6 rounded-md border transition-transform ${
+                color === key ? 'is-swatch-selected scale-110' : 'hover:scale-110'
               }`}
-              style={{ backgroundColor: ENTRY_COLORS[key].swatch, borderColor: '#a3a3a3' }}
+              style={{ '--swatch': ENTRY_COLORS[key].swatch, borderColor: '#a3a3a3' } as React.CSSProperties}
             />
           ))}
           <span className="ml-1 text-[10px] text-neutral-400">{ENTRY_COLORS[color].label}</span>
@@ -301,6 +331,8 @@ export function QuickCapture() {
             </span>
           ))}
         </div>
+      )}
+        </>
       )}
     </div>
   );

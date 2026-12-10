@@ -18,7 +18,10 @@ export default function TasksPage() {
         subtitle={`${active.length} active · ${completed.length} completed · detected from imperatives and [ ] checkboxes`}
       />
       {tasks.length === 0 ? (
-        <EmptyState />
+        <EmptyState
+          title="No tasks yet"
+          description="Start a thought with todo, buy, call, fix, or a [ ] checkbox and it becomes a task automatically."
+        />
       ) : (
         <>
           <section className="space-y-2">
