@@ -37,7 +37,7 @@ export function ShortcutsDialog() {
       </button>
       {open && (
         <>
-          <button className="fixed inset-0 z-[60] cursor-default bg-black/30" onClick={() => setOpen(false)} aria-label="Close shortcuts" />
+          <button className="overlay-backdrop fixed inset-0 z-[60] cursor-default bg-black/30" onClick={() => setOpen(false)} aria-label="Close shortcuts" />
           <div className="surface fixed top-1/2 left-1/2 z-[70] w-[min(92vw,380px)] -translate-x-1/2 -translate-y-1/2 rounded-xl p-4 shadow-xl">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-sm font-semibold">

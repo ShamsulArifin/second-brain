@@ -226,6 +226,12 @@ button.color-swatch.is-swatch-selected {
   outline-color: #fff;
 }
 
+/* Overlay backdrops are <button>s; keep them transparent so they don't hide the app behind the drawer/dialog. */
+.eink .overlay-backdrop,
+.eink-dark .overlay-backdrop {
+  background: transparent !important;
+}
+
 .eink-dark .graph-surface {
   background-color: #000;
   background-image: radial-gradient(circle, #fff 1px, transparent 1px);

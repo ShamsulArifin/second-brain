@@ -62,7 +62,7 @@ export function BackupMenu({ compact = false }: { compact?: boolean }) {
       </button>
       {open && (
         <>
-          <button className="fixed inset-0 z-40 cursor-default" onClick={() => setOpen(false)} aria-label="Close menu" />
+          <button className="overlay-backdrop fixed inset-0 z-40 cursor-default" onClick={() => setOpen(false)} aria-label="Close menu" />
           <div
             className={`surface absolute left-0 z-50 w-52 rounded-lg p-1 shadow-lg ${
               compact ? 'top-full right-0 mt-2' : 'bottom-full left-0 mb-2'

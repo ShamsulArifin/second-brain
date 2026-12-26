@@ -1,8 +1,10 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { Archive, Download, Link2, Paperclip, Pin, Plus, Repeat, RotateCcw, Search, Trash2, X } from 'lucide-react';
+import { Archive, Download, Eye, Link2, Paperclip, Pin, Plus, Repeat, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { useApp } from '@/components/app-provider';
+import { AttachmentPreview } from '@/components/entries/attachment-preview';
+import { downloadAttachment, formatSize } from '@/lib/attachments';
 import { COLOR_KEYS, ENTRY_COLORS, type EntryColor } from '@/lib/colors';
 import { addAttachments, deleteAttachment, deleteEntry, restoreEntry, setArchived, setEntryType, toggleLink, togglePin, trashEntry, updateEntry } from '@/lib/db';
 import { formatDateTime, formatTime } from '@/lib/format';
@@ -10,7 +12,7 @@ import { useAttachments, useEntries, useEntry } from '@/lib/hooks';
 import { isProbablyUrl, linkLabel, normalizeUrl } from '@/lib/links';
 import { describeRule } from '@/lib/recurrence';
 import { computeSimilarity } from '@/lib/similarity';
-import type { EntryType } from '@/lib/types';
+import type { Attachment, EntryType } from '@/lib/types';
 
 const TYPES: EntryType[] = ['note', 'task', 'reminder', 'journal'];
 
@@ -26,6 +28,7 @@ export function InspectorDrawer() {
   const [tagDraft, setTagDraft] = useState('');
   const [urlDraft, setUrlDraft] = useState('');
   const [linkQuery, setLinkQuery] = useState('');
+  const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const attachments = useAttachments(selectedId);
 
@@ -55,7 +58,7 @@ export function InspectorDrawer() {
   return (
     <>
       <button
-        className="fixed inset-0 z-40 cursor-default bg-black/20 dark:bg-black/50"
+        className="overlay-backdrop fixed inset-0 z-40 cursor-default bg-black/20 dark:bg-black/50"
         onClick={closeInspector}
         aria-label="Close inspector"
       />
@@ -279,27 +282,29 @@ export function InspectorDrawer() {
             <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-neutral-400 uppercase">Attachments</h3>
             <div className="space-y-1">
               {attachments.map((attachment) => (
-                <div key={attachment.id} className="flex items-center gap-2 rounded-md border border-neutral-200 p-1.5 dark:border-neutral-800">
+                <div key={attachment.id} className="flex items-center gap-1 rounded-md border border-neutral-200 p-1.5 dark:border-neutral-800">
                   <Paperclip className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
                   <button
                     type="button"
-                    onClick={() => {
-                      const url = URL.createObjectURL(attachment.data);
-                      const link = document.createElement('a');
-                      link.href = url;
-                      link.download = attachment.name;
-                      link.click();
-                      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-                    }}
-                    className="min-w-0 flex-1 truncate text-left text-xs hover:underline"
-                    title="Download"
+                    onClick={() => setPreviewAttachment(attachment)}
+                    className="flex min-w-0 flex-1 items-center gap-1 text-left text-xs hover:underline"
+                    title={`Preview ${attachment.name}`}
                   >
-                    <Download className="mr-1 inline h-3 w-3" />
-                    {attachment.name}
+                    <Eye className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{attachment.name}</span>
+                    <span className="shrink-0 text-[10px] text-neutral-400">{formatSize(attachment.size)}</span>
                   </button>
                   <button
                     type="button"
-                    className="icon-button h-6 w-6"
+                    className="icon-button h-6 w-6 shrink-0"
+                    title={`Download ${attachment.name}`}
+                    onClick={() => downloadAttachment(attachment)}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button h-6 w-6 shrink-0"
                     title="Remove attachment"
                     onClick={() => void deleteAttachment(attachment.id)}
                   >
@@ -541,6 +546,9 @@ export function InspectorDrawer() {
           <span className="text-[10px] text-neutral-400">Last edit {formatTime(entry.updatedAt)}</span>
         </div>
       </aside>
+      {previewAttachment && (
+        <AttachmentPreview attachment={previewAttachment} onClose={() => setPreviewAttachment(null)} />
+      )}
     </>
   );
 }

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Archive, Bell, Check, Clock3, Download, Eye, FileText, Link2, NotebookPen, Pencil, Pin, Repeat, RotateCcw, SquareCheck, Trash2 } from 'lucide-react';
+import { Archive, Bell, Check, Clock3, Eye, FileText, Link2, NotebookPen, Pencil, Pin, Repeat, RotateCcw, SquareCheck, Trash2 } from 'lucide-react';
+import { formatSize } from '@/lib/attachments';
 import { ENTRY_COLORS } from '@/lib/colors';
 import { splitReminderPhrase } from '@/lib/dates';
 import { formatDateTime, formatTime } from '@/lib/format';
@@ -11,6 +12,7 @@ import { linkLabel } from '@/lib/links';
 import { describeRule } from '@/lib/recurrence';
 import type { Attachment, Entry, EntryType } from '@/lib/types';
 import { useApp } from '@/components/app-provider';
+import { AttachmentPreview } from './attachment-preview';
 import { MarkdownContent } from './markdown-content';
 
 const TYPE_META: Record<EntryType, { label: string; icon: typeof FileText }> = {
@@ -35,21 +37,6 @@ function Content({ entry }: { entry: Entry }) {
   );
 }
 
-function downloadAttachment(attachment: Attachment) {
-  const url = URL.createObjectURL(attachment.data);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = attachment.name;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
 export function EntryCard({
   entry,
   mode = 'active',
@@ -63,6 +50,7 @@ export function EntryCard({
   const attachments = useAttachments(entry.id);
   const [editing, setEditing] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(null);
   const [draft, setDraft] = useState(entry.content);
   const meta = TYPE_META[entry.type];
   const Icon = meta.icon;
@@ -83,6 +71,7 @@ export function EntryCard({
   };
 
   return (
+    <>
     <article
       role="button"
       tabIndex={0}
@@ -219,12 +208,12 @@ export function EntryCard({
                 type="button"
                 onClick={(event) => {
                   event.stopPropagation();
-                  downloadAttachment(attachment);
+                  setPreviewAttachment(attachment);
                 }}
                 className="chip max-w-45 gap-1 hover:underline"
-                title={`Download ${attachment.name}`}
+                title={`Preview ${attachment.name}`}
               >
-                <Download className="h-3 w-3 shrink-0" strokeWidth={1.8} />
+                <Eye className="h-3 w-3 shrink-0" strokeWidth={1.8} />
                 <span className="truncate">{attachment.name}</span>
                 <span className="shrink-0 opacity-50">{formatSize(attachment.size)}</span>
               </button>
@@ -384,5 +373,9 @@ export function EntryCard({
         </div>
       </div>
     </article>
+    {previewAttachment && (
+      <AttachmentPreview attachment={previewAttachment} onClose={() => setPreviewAttachment(null)} />
+    )}
+    </>
   );
 }
