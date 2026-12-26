@@ -86,6 +86,11 @@ button.color-swatch.is-swatch-selected {
   outline-offset: 2px;
 }
 
+/* Color swatches stay identifiable in E-ink even though entry cards render monochrome. */
+.eink button.color-swatch {
+  background-color: var(--swatch) !important;
+}
+
 .eink button.color-swatch.is-swatch-selected {
   outline-color: #000;
 }
